@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Колесо баланса</title>
+<style>
+  body {
+    font-family: sans-serif;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: #f9f9f9;
+  }
+  #container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 800px;
+  }
+  canvas {
+    max-width: 100%;
+    height: auto;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 20px;
+    gap: 10px;
+  }
+  .control {
+    background: white;
+    padding: 10px;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 45%;
+    min-width: 140px;
+  }
+  label {
+    font-size: 14px;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  input[type=range] {
+    width: 100%;
+  }
+  .value {
+    font-weight: bold;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div id="container">
+  <canvas id="wheel" width="500" height="500"></canvas>
+
+  <div class="controls" id="controls"></div>
+</div>
+
+<script>
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const centerX = canvas.width / 2;
+const centerY = canvas.height / 2;
+const maxRadius = 200;
+const sectors = [
+  { name: "Здоровье", id: "health", color: "#FF6384" },
+  { name: "Семья", id: "family", color: "#36A2EB" },
+  { name: "Финансы", id: "money", color: "#FFCE56" },
+  { name: "Карьера", id: "career", color: "#4BC0C0" },
+  { name: "Хобби", id: "hobbies", color: "#9966FF" },
+  { name: "Дружба", id: "friendship", color: "#FF9F40" },
+  { name: "Отдых", id: "recreation", color: "#66FF66" },
+  { name: "Саморазвитие", id: "selfdev", color: "#CC66FF" },
+];
+
+// Create controls dynamically
+const controlsContainer = document.getElementById("controls");
+sectors.forEach(sector => {
+  const control = document.createElement("div");
+  control.className = "control";
+  control.innerHTML = `
+    <label>${sector.name}</label>
+    <input type="range" min="0" max="10" value="5" id="${sector.id}">
+    <div class="value" id="${sector.id}-val">5</div>
+  `;
+  controlsContainer.appendChild(control);
+});
+
+const targetValues = Object.fromEntries(sectors.map(s => [s.id, 5]));
+const currentValues = Object.fromEntries(sectors.map(s => [s.id, 5]));
+
+function animate() {
+  let needsRedraw = false;
+  for (let key in currentValues) {
+    if (Math.abs(currentValues[key] - targetValues[key]) > 0.01) {
+      currentValues[key] += (targetValues[key] - currentValues[key]) * 0.1; // Smooth step
+      needsRedraw = true;
+    } else {
+      currentValues[key] = targetValues[key];
+    }
+  }
+  if (needsRedraw) {
+    drawWheel();
+    requestAnimationFrame(animate);
+  } else {
+    drawWheel();
+  }
+}
+
+function drawWheel() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw concentric circles
+  ctx.strokeStyle = "#ccc";
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 10; i++) {
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, (i/10) * maxRadius, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  const anglePerSector = (2 * Math.PI) / sectors.length;
+
+  sectors.forEach((sector, i) => {
+    const value = currentValues[sector.id];
+    const endAngle = anglePerSector * (i + 1);
+    const startAngle = anglePerSector * i;
+
+    // Filled value area
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.arc(centerX, centerY, (value / 10) * maxRadius, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fillStyle = sector.color;
+    ctx.fill();
+
+    // Sector name
+    const midAngle = startAngle + anglePerSector / 2;
+    const textRadius = maxRadius + 15;
+    ctx.save();
+    ctx.translate(centerX + Math.cos(midAngle) * textRadius,
+                  centerY + Math.sin(midAngle) * textRadius);
+    ctx.rotate(midAngle + Math.PI/2);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#000";
+    ctx.font = "14px sans-serif";
+    ctx.fillText(sector.name, 0, 0);
+    ctx.restore();
+  });
+}
+
+// Event listeners for sliders
+sectors.forEach(sector => {
+  const slider = document.getElementById(sector.id);
+  const valDisplay = document.getElementById(sector.id + "-val");
+  slider.addEventListener("input", e => {
+    targetValues[sector.id] = parseFloat(e.target.value);
+    valDisplay.textContent = e.target.value;
+    requestAnimationFrame(animate);
+  });
+});
+
+drawWheel();
+</script>
+
+</body>
+</html>
